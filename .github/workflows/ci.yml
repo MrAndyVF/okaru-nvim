@@ -32,7 +32,7 @@ jobs:
         run: |
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
           $issues = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Error,Warning -ExcludeRule PSAvoidUsingWriteHost
-          $issues | Format-Table -AutoSize
+          $issues | Format-List RuleName, Severity, Line, Message
           if ($issues) { exit 1 }
 
   linux:

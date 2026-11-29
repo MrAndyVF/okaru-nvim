@@ -7,6 +7,8 @@
 .EXAMPLE
   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/MrAndyVF/okaru-nvim/main/install.ps1))) -Yes
 #>
+# Los parámetros se usan dentro de las funciones del script; el analizador no lo ve.
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '')]
 [CmdletBinding()]
 param(
   [switch]$Yes,
@@ -37,7 +39,7 @@ function Confirm-Step([string]$question) {
   return ([string]::IsNullOrWhiteSpace($answer) -or $answer -match '^[sSyY]')
 }
 
-function Update-SessionPath {
+function Sync-SessionPath {
   $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
   $user = [Environment]::GetEnvironmentVariable('Path', 'User')
   $env:Path = "$machine;$user"
@@ -66,7 +68,7 @@ function Install-WingetPackage([string]$id, [string[]]$extra = @()) {
   if ($code -ne 0) { throw "winget $id ($code)" }
 }
 
-function Install-Dependencies {
+function Install-Prerequisite {
   if (-not (Test-Command winget)) {
     throw (T 'Falta winget (App Installer de Microsoft Store).' 'winget is missing (App Installer from the Microsoft Store).')
   }
@@ -84,11 +86,11 @@ function Install-Dependencies {
         '--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended')
     }
   }
-  Update-SessionPath
+  Sync-SessionPath
   if (-not (Test-Command tree-sitter)) {
     Say (T 'Instalando tree-sitter-cli con npm' 'Installing tree-sitter-cli with npm')
     if ((Invoke-Native npm @('install', '--global', 'tree-sitter-cli')) -ne 0) { Warn 'npm install -g tree-sitter-cli' }
-    Update-SessionPath
+    Sync-SessionPath
   }
 }
 
@@ -134,7 +136,7 @@ function Install-Config {
 }
 
 Say 'okaru-nvim'
-if (-not $NoDeps) { Install-Dependencies } else { Update-SessionPath }
+if (-not $NoDeps) { Install-Prerequisite } else { Sync-SessionPath }
 if (-not (Test-Command nvim)) { throw (T 'No se encontró nvim.' 'nvim not found.') }
 Backup-Existing
 Install-Config
