@@ -45,14 +45,25 @@ function Update-SessionPath {
 
 function Test-Command([string]$name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 
+# Windows PowerShell 5.1 convierte la salida de error de un programa en un error fatal con 'Stop':
+# los programas externos (nvim, git, winget, npm) se ejecutan con 'Continue' y se mira su código de salida.
+function Invoke-Native([string]$exe, [string[]]$arguments, [switch]$Quiet) {
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    if ($Quiet) { & $exe @arguments *> $null } else { & $exe @arguments 2>&1 | ForEach-Object { "$_" } | Out-Host }
+  }
+  finally { $ErrorActionPreference = $previous }
+  return $LASTEXITCODE
+}
+
 function Install-WingetPackage([string]$id, [string[]]$extra = @()) {
-  & winget list --id $id --exact --accept-source-agreements --disable-interactivity *> $null
-  if ($LASTEXITCODE -eq 0) { return }
+  if ((Invoke-Native winget @('list', '--id', $id, '--exact', '--accept-source-agreements', '--disable-interactivity') -Quiet) -eq 0) { return }
   Say "$(T 'Instalando' 'Installing') $id"
   $wingetArgs = @('install', '--id', $id, '--exact', '--source', 'winget', '--silent',
     '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity') + $extra
-  & winget @wingetArgs
-  if ($LASTEXITCODE -ne 0) { throw "winget $id ($LASTEXITCODE)" }
+  $code = Invoke-Native winget $wingetArgs
+  if ($code -ne 0) { throw "winget $id ($code)" }
 }
 
 function Install-Dependencies {
@@ -76,8 +87,7 @@ function Install-Dependencies {
   Update-SessionPath
   if (-not (Test-Command tree-sitter)) {
     Say (T 'Instalando tree-sitter-cli con npm' 'Installing tree-sitter-cli with npm')
-    & npm install --global tree-sitter-cli
-    if ($LASTEXITCODE -ne 0) { Warn 'npm install -g tree-sitter-cli' }
+    if ((Invoke-Native npm @('install', '--global', 'tree-sitter-cli')) -ne 0) { Warn 'npm install -g tree-sitter-cli' }
     Update-SessionPath
   }
 }
@@ -102,8 +112,8 @@ function Install-Config {
     if (-not $src) {
       if (-not (Test-Command git)) { throw (T 'Falta git.' 'git is missing.') }
       $tmp = Join-Path ([IO.Path]::GetTempPath()) "okaru-nvim-$Stamp"
-      & git clone --depth 1 --quiet $RepoUrl $tmp
-      if ($LASTEXITCODE -ne 0) { throw "git clone ($LASTEXITCODE)" }
+      $code = Invoke-Native git @('clone', '--depth', '1', '--quiet', $RepoUrl, $tmp)
+      if ($code -ne 0) { throw "git clone ($code)" }
       $src = $tmp
     }
     foreach ($item in $ConfigItems) {
@@ -130,8 +140,7 @@ Backup-Existing
 Install-Config
 if (-not $NoSync) {
   Say (T 'Descargando plugins (puede tardar un par de minutos)' 'Downloading plugins (this can take a couple of minutes)')
-  & nvim --headless '+Lazy! sync' +qa *> $null
-  if ($LASTEXITCODE -ne 0) { Warn (T 'Lazy no terminó; se completa al abrir nvim.' 'Lazy did not finish; it completes when nvim starts.') }
+  if ((Invoke-Native nvim @('--headless', '+Lazy! sync', '+qa') -Quiet) -ne 0) { Warn (T 'Lazy no terminó; se completa al abrir nvim.' 'Lazy did not finish; it completes when nvim starts.') }
 }
 Say (T 'Listo. Abre nvim; los servidores de lenguaje se instalan al abrir el primer archivo.' 'Done. Open nvim; language servers install when you open the first file.')
 if (-not $NoFont) { Say (T 'Usa «JetBrainsMono Nerd Font» en tu terminal para ver los iconos.' 'Set «JetBrainsMono Nerd Font» in your terminal to see the icons.') }

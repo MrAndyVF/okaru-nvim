@@ -6,7 +6,8 @@ set -euo pipefail
 
 readonly REPO_URL="https://github.com/MrAndyVF/okaru-nvim.git"
 readonly NVIM_MIN="0.11.2"
-readonly STAMP=$(date +%Y%m%d-%H%M%S)
+STAMP=$(date +%Y%m%d-%H%M%S)
+readonly STAMP
 # Lo que se copia a la carpeta de Neovim (el resto del repo es del instalador y del CI).
 readonly CONFIG_ITEMS=(init.lua lazyvim.json lua colors)
 
@@ -177,7 +178,9 @@ deps_macos() {
 
 deps_linux() {
   local id like
+  # shellcheck source=/dev/null
   id=$(. /etc/os-release 2>/dev/null && echo "${ID:-}")
+  # shellcheck source=/dev/null
   like=$(. /etc/os-release 2>/dev/null && echo "${ID_LIKE:-}")
   case " $id $like " in
     *" arch "*)
