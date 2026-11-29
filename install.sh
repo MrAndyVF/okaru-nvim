@@ -96,7 +96,11 @@ sha256_of() {
 # gh_asset <owner/repo> <regex del nombre> → "url sha256" de la última release.
 gh_asset() {
   need python3 || die "$(t "falta python3 para leer la API de GitHub" "python3 is needed to read the GitHub API")"
-  curl -fsSL --proto '=https' --tlsv1.2 -H 'Accept: application/vnd.github+json' \
+  # Sin token, GitHub limita la API a 60 consultas por hora por IP (los runners de CI la comparten).
+  local auth=()
+  local token=${GITHUB_TOKEN:-${GH_TOKEN:-}}
+  [[ -n $token ]] && auth=(-H "Authorization: Bearer $token")
+  curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -H 'Accept: application/vnd.github+json' ${auth[@]+"${auth[@]}"} \
     "https://api.github.com/repos/$1/releases/latest" | python3 -I -c '
 import json, re, sys
 pattern = re.compile(sys.argv[1], re.I)
@@ -117,7 +121,7 @@ fetch() {
   local url sum
   read -r url sum < <(gh_asset "$1" "$2") || die "$1: $(t "no se encontró la descarga" "download not found")"
   say "$(t "Descargando" "Downloading") ${url##*/}"
-  curl -fsSL --proto '=https' --tlsv1.2 -o "$3" "$url"
+  curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o "$3" "$url"
   [[ $(sha256_of "$3") == "$sum" ]] || die "${url##*/}: $(t "el sha256 no coincide" "sha256 mismatch")"
 }
 

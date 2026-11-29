@@ -40,9 +40,11 @@ function Confirm-Step([string]$question) {
 }
 
 function Sync-SessionPath {
+  # Agrega lo que los instaladores dejaron en el PATH de máquina y de usuario sin perder lo de esta sesión.
   $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
   $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-  $env:Path = "$machine;$user"
+  $entries = "$env:Path;$machine;$user" -split ';' | Where-Object { $_ } | Select-Object -Unique
+  $env:Path = $entries -join ';'
 }
 
 function Test-Command([string]$name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }

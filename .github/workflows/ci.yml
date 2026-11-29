@@ -42,6 +42,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Instalar (apt + descargas verificadas)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./install.sh --yes --source .
       - name: Comprobar
         run: |
