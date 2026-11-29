@@ -90,7 +90,9 @@ jobs:
       - name: Comprobar
         shell: pwsh
         run: |
-          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + $env:Path
+          # Chocolatey deja Neovim en el PATH de la máquina o del usuario: se recargan ambos, como en install.ps1.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+          Get-Command nvim | Format-List Source
           $env:EXPECT_LOGO = 'windows'
           nvim --headless -c "luafile tests/check.lua"
           if ($LASTEXITCODE -ne 0) { exit 1 }
