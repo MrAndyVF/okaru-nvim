@@ -1,0 +1,96 @@
+# Revisión de estilo y prueba de los instaladores en Linux (Ubuntu y Arch), macOS y Windows.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  estilo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: shellcheck install.sh
+      - uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
+        with:
+          token: ${{ github.token }}
+          version: latest
+          args: --check .
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Error,Warning -ExcludeRule PSAvoidUsingWriteHost
+          $issues | Format-Table -AutoSize
+          if ($issues) { exit 1 }
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar (apt + descargas verificadas)
+        run: ./install.sh --yes --source .
+      - name: Comprobar
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          EXPECT_LOGO=linux nvim --headless -c "luafile tests/check.lua"
+          ./install.sh --yes --no-deps --no-sync --okaru --source .
+          EXPECT_LOGO=okaru nvim --headless -c "luafile tests/check.lua"
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar (pacman)
+        run: |
+          pacman -Syu --noconfirm
+          ./install.sh --yes --source .
+      - name: Comprobar
+        run: EXPECT_LOGO=linux nvim --headless -c "luafile tests/check.lua"
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar (Homebrew)
+        run: ./install.sh --yes --source .
+      - name: Comprobar
+        run: EXPECT_LOGO=macos nvim --headless -c "luafile tests/check.lua"
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # winget no siempre está en los runners: Neovim y git vienen de Chocolatey y se prueba la config.
+      - name: Neovim
+        run: choco install neovim --no-progress -y
+      - name: Instalar (Windows PowerShell 5.1)
+        shell: powershell
+        run: .\install.ps1 -Yes -NoDeps -Source .
+      - name: Comprobar
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + $env:Path
+          $env:EXPECT_LOGO = 'windows'
+          nvim --headless -c "luafile tests/check.lua"
+          if ($LASTEXITCODE -ne 0) { exit 1 }

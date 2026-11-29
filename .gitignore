@@ -1,0 +1,3 @@
+# Marcador local del logo de OKARU y bloqueo de versiones que genera lazy.nvim en cada máquina.
+.okaru
+lazy-lock.json
