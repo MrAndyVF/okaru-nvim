@@ -83,17 +83,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # winget no siempre está en los runners: Neovim y git vienen de Chocolatey y se prueba la config.
-      - name: Neovim
-        run: choco install neovim --no-progress -y
+      # winget no siempre está en los runners: Neovim viene de sus releases de GitHub y se prueba la config.
+      # (Chocolatey falla a veces con 504 y aun así termina con éxito sin instalar nada.)
+      - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
+        with:
+          neovim: true
+          version: stable
       - name: Instalar (Windows PowerShell 5.1)
         shell: powershell
         run: .\install.ps1 -Yes -NoDeps -Source .
       - name: Comprobar
         shell: pwsh
         run: |
-          # Chocolatey deja Neovim en el PATH de la máquina o del usuario: se recargan ambos, como en install.ps1.
-          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
           Get-Command nvim | Format-List Source
           $env:EXPECT_LOGO = 'windows'
           nvim --headless -c "luafile tests/check.lua"
