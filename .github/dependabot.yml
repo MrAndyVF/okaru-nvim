@@ -4,3 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # init y analyze de CodeQL deben ir en la misma versión: un solo PR para los dos.
+    groups:
+      codeql:
+        patterns:
+          - "github/codeql-action*"
